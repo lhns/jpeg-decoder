@@ -240,23 +240,11 @@ impl<R: Read> Decoder<R> {
         Some(data)
     }
 
-    /// Heuristic to avoid starting thread, synchronization if we expect a small amount of
-    /// parallelism to be utilized.
-    fn select_worker(frame: &FrameInfo, worker_preference: PreferWorkerKind) -> PreferWorkerKind {
-        const PARALLELISM_THRESHOLD: u64 = 128 * 128;
-
-        match worker_preference {
-            PreferWorkerKind::Immediate => PreferWorkerKind::Immediate,
-            PreferWorkerKind::Multithreaded => {
-                let width: u64 = frame.output_size.width.into();
-                let height: u64 = frame.output_size.width.into();
-                if width * height > PARALLELISM_THRESHOLD {
-                    PreferWorkerKind::Multithreaded
-                } else {
-                    PreferWorkerKind::Immediate
-                }
-            }
-        }
+    /// Always the immediate worker: decoding stays on the calling thread. Patched for
+    /// embedded-browser, whose core must not spawn threads (on ESP-IDF each takes a pthread
+    /// stack). Upstream starts one thread per component above 128 x 128 output pixels.
+    fn select_worker(_frame: &FrameInfo, _worker_preference: PreferWorkerKind) -> PreferWorkerKind {
+        PreferWorkerKind::Immediate
     }
 
     /// Tries to read metadata from the image without decoding it.
